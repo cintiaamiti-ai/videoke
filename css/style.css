@@ -1,0 +1,85 @@
+/* Pensado para TV: letras grandes, alto contraste, foco bem visível. */
+:root {
+  --fundo: #120d1f;
+  --painel: #1e1733;
+  --texto: #f4f1ff;
+  --apagado: #a9a0c8;
+  --cor: #ff4f8b;
+  --cor2: #3fd0ff;
+  --ok: #6be38a;
+  font-size: clamp(16px, 1.4vw, 28px);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #2a1d4d, var(--fundo) 60%);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
+header {
+  display: flex; align-items: center; gap: 2rem;
+  padding: .6rem 1.5rem; background: rgba(0,0,0,.35);
+}
+h1 { margin: 0; font-size: 1.6rem; }
+nav { display: flex; gap: .4rem; flex-wrap: wrap; }
+main { padding: 1rem 1.5rem; }
+button, .botao, input, select {
+  font: inherit; color: inherit;
+  border-radius: .5rem; border: 2px solid transparent;
+  padding: .45rem .9rem;
+}
+button, .botao { background: var(--painel); cursor: pointer; }
+button:hover, .botao:hover { background: #2d2350; }
+button:focus-visible, input:focus-visible, select:focus-visible, .botao:focus-within {
+  outline: none; border-color: var(--cor2); box-shadow: 0 0 0 4px rgba(63,208,255,.3);
+}
+nav button.ativa { background: var(--cor); }
+button.grande { background: var(--cor); font-weight: 700; padding: .6rem 1.4rem; }
+input, select { background: #0c0817; border-color: #3a3060; }
+.aba { display: none; }
+.aba.ativa { display: block; }
+.linha { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .6rem 0; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .5rem; margin: .6rem 0; }
+.lista { list-style: none; padding: 0; }
+ol.lista { counter-reset: n; }
+.lista li {
+  display: flex; align-items: center; gap: .6rem;
+  background: var(--painel); margin: .35rem 0; padding: .5rem .8rem; border-radius: .6rem;
+}
+ol.lista li::before { counter-increment: n; content: counter(n); font-weight: 700; color: var(--cor); min-width: 1.5rem; }
+.lista li .info { flex: 1; }
+.lista li small, .dica { color: var(--apagado); }
+.selo { font-size: .75rem; padding: .1rem .5rem; border-radius: 1rem; background: var(--cor2); color: #000; margin-left: .4rem; }
+.selo.sistema { background: var(--ok); }
+table { border-collapse: collapse; width: 100%; margin: .6rem 0; }
+th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid #2d2350; }
+th { color: var(--apagado); font-weight: 600; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .4rem; margin: .6rem 0; }
+.checks label { background: var(--painel); padding: .4rem .7rem; border-radius: .5rem; display: flex; gap: .5rem; align-items: center; }
+.rolagem { max-height: 45vh; overflow: auto; }
+.duas-colunas { display: grid; grid-template-columns: 3fr 2fr; gap: 2rem; }
+.destaque { color: var(--ok); font-weight: 600; }
+
+#player-caixa { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 68vh; background: #000; border-radius: .8rem; overflow: hidden; }
+#player, #player-caixa iframe { width: 100%; height: 100%; }
+.vazio { position: absolute; inset: 0; display: grid; place-items: center; color: var(--apagado); font-size: 1.3rem; text-align: center; padding: 2rem; }
+.faixa { font-size: 1.4rem; margin: .4rem 0; min-height: 1.8rem; }
+.faixa b { color: var(--cor); }
+.faixa.pequena { font-size: 1rem; color: var(--apagado); }
+.controles { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .6rem 0; }
+#medidor { width: 8rem; height: .7rem; background: #0c0817; border-radius: 1rem; overflow: hidden; }
+#medidor-nivel { height: 100%; width: 0; background: linear-gradient(90deg, var(--ok), var(--cor)); transition: width .1s; }
+
+#tela-nota { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: grid; place-items: center; z-index: 10; }
+#tela-nota[hidden] { display: none; }
+.cartao-nota { background: var(--painel); padding: 2.5rem 4rem; border-radius: 1.5rem; text-align: center; min-width: 50vw; }
+#nota-quem { font-size: 1.4rem; color: var(--apagado); }
+#nota-valor { font-size: 8rem; font-weight: 800; color: var(--cor); line-height: 1.1; }
+#nota-detalhes { margin-bottom: 1.5rem; color: var(--apagado); }
+
+@media (max-width: 800px) { .duas-colunas { grid-template-columns: 1fr; } }
+
+.painel { background: rgba(255,255,255,.04); border: 1px solid #3a3060; border-radius: .8rem; padding: .8rem 1rem; margin: .6rem 0; }
+.painel label { display: flex; flex-direction: column; gap: .25rem; color: var(--apagado); font-size: .9rem; }
+.painel label > * { color: var(--texto); font-size: 1rem; }

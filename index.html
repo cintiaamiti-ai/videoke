@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vídeokê</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>🎤 Vídeokê</h1>
+    <nav>
+      <button data-aba="palco" class="ativa">Palco</button>
+      <button data-aba="fila">Fila <span id="contador-fila"></span></button>
+      <button data-aba="disputa">Disputa</button>
+      <button data-aba="participantes">Participantes</button>
+      <button data-aba="catalogo">Músicas</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- PALCO -->
+    <section id="aba-palco" class="aba ativa">
+      <div id="palco-cantor" class="faixa"></div>
+      <div id="player-caixa">
+        <div id="player"></div>
+        <div id="palco-vazio" class="vazio">A fila está vazia. Adicione músicas na aba <b>Fila</b>.</div>
+      </div>
+      <div class="controles">
+        <button id="btn-tocar" class="grande">▶ Tocar próxima</button>
+        <button id="btn-encerrar">⏹ Encerrar e dar nota</button>
+        <button id="btn-pular">⏭ Pular sem nota</button>
+        <button id="btn-mic">🎙️ Ligar microfone</button>
+        <div id="medidor"><div id="medidor-nivel"></div></div>
+      </div>
+      <div id="palco-proximos" class="faixa pequena"></div>
+    </section>
+
+    <!-- FILA -->
+    <section id="aba-fila" class="aba">
+      <h2>Fila de espera</h2>
+      <form id="form-fila" class="linha">
+        <select id="fila-musica" required></select>
+        <select id="fila-cantor"></select>
+        <button type="submit">Pôr na fila</button>
+        <button type="button" id="btn-nao-lembro">🤔 Não lembro a música</button>
+      </form>
+      <div id="painel-pistas" class="painel" hidden>
+        <h3>Vamos achar a música</h3>
+        <div class="grade">
+          <label>Qual o estilo?<select id="pista-genero"></select></label>
+          <label>De que época?<select id="pista-decada"></select></label>
+          <label>Lembra o artista ou banda?<input id="pista-artista" list="lista-artistas" placeholder="Parte do nome"></label>
+          <label>Em que idioma?<select id="pista-idioma"></select></label>
+          <label>É calma ou agitada?<select id="pista-energia"></select></label>
+          <label>Alguma palavra da letra ou do título?<input id="pista-palavras" placeholder="ex.: coração estrada"></label>
+        </div>
+        <datalist id="lista-artistas"></datalist>
+        <ul id="resultado-pistas" class="lista"></ul>
+      </div>
+      <h3>Na fila</h3>
+      <ol id="lista-fila" class="lista"></ol>
+    </section>
+
+    <!-- DISPUTA -->
+    <section id="aba-disputa" class="aba">
+      <div id="disputa-nova">
+        <h2>Nova disputa</h2>
+        <p>Marque quem vai disputar. Pode misturar pessoas e grupos.</p>
+        <form id="form-disputa">
+          <input id="disputa-nome" placeholder="Nome da disputa (ex.: Sexta no clube)">
+          <div id="disputa-competidores" class="checks"></div>
+          <button type="submit" class="grande">Começar disputa</button>
+        </form>
+      </div>
+      <div id="disputa-andamento" hidden>
+        <h2 id="disputa-titulo"></h2>
+        <div class="duas-colunas">
+          <div>
+            <h3 id="vez-titulo"></h3>
+            <p class="dica">Escolha as músicas. O sistema vai somar mais uma, parecida com as que o competidor anterior escolheu.</p>
+            <form id="form-escolha">
+              <input id="busca-escolha" placeholder="Buscar música…">
+              <div id="opcoes-escolha" class="checks rolagem"></div>
+              <button type="submit" class="grande">Confirmar escolhas</button>
+            </form>
+            <p id="aviso-sistema" class="destaque"></p>
+          </div>
+          <div>
+            <h3>Placar</h3>
+            <table id="tabela-placar"></table>
+            <button id="btn-encerrar-disputa">Encerrar disputa</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARTICIPANTES -->
+    <section id="aba-participantes" class="aba">
+      <h2>Participantes</h2>
+      <form id="form-participante" class="linha">
+        <select id="part-tipo">
+          <option value="pessoa">Pessoa</option>
+          <option value="grupo">Grupo</option>
+        </select>
+        <input id="part-nome" placeholder="Nome" required>
+        <input id="part-membros" placeholder="Membros do grupo, separados por vírgula" hidden>
+        <button type="submit">Cadastrar</button>
+      </form>
+      <ul id="lista-participantes" class="lista"></ul>
+    </section>
+
+    <!-- CATÁLOGO -->
+    <section id="aba-catalogo" class="aba">
+      <h2>Músicas</h2>
+      <p class="dica">Cole o link de um vídeo de karaokê do YouTube e preencha os dados. Gênero, década, idioma e energia são usados para o sistema achar músicas parecidas.</p>
+      <form id="form-musica" class="grade">
+        <input id="mus-link" placeholder="Link do YouTube" required>
+        <input id="mus-titulo" placeholder="Título" required>
+        <input id="mus-artista" placeholder="Artista">
+        <input id="mus-genero" placeholder="Gênero (ex.: sertanejo)" list="generos">
+        <input id="mus-decada" placeholder="Década (ex.: 1990)" inputmode="numeric">
+        <select id="mus-idioma">
+          <option value="português">Português</option>
+          <option value="inglês">Inglês</option>
+          <option value="espanhol">Espanhol</option>
+          <option value="outro">Outro</option>
+        </select>
+        <select id="mus-energia">
+          <option value="calma">Calma</option>
+          <option value="média" selected>Média</option>
+          <option value="agitada">Agitada</option>
+        </select>
+        <input id="mus-letra" placeholder="Um trecho da letra (ajuda a achar depois)">
+        <button type="submit">Adicionar música</button>
+      </form>
+      <datalist id="generos">
+        <option value="sertanejo"><option value="pagode"><option value="samba"><option value="MPB">
+        <option value="rock"><option value="pop"><option value="forró"><option value="axé">
+        <option value="funk"><option value="brega"><option value="romântica"><option value="gospel">
+      </datalist>
+      <div class="linha">
+        <input id="busca-catalogo" placeholder="Buscar…">
+        <button id="btn-exportar">Exportar catálogo</button>
+        <label class="botao">Importar catálogo<input id="arquivo-importar" type="file" accept="application/json" hidden></label>
+      </div>
+      <table id="tabela-catalogo"></table>
+    </section>
+  </main>
+
+  <!-- NOTA -->
+  <div id="tela-nota" hidden>
+    <div class="cartao-nota">
+      <div id="nota-quem"></div>
+      <div id="nota-valor">0</div>
+      <div id="nota-detalhes"></div>
+      <div id="nota-manual" hidden>
+        <p>Sem microfone. Dê a nota dos jurados (0 a 100):</p>
+        <input id="nota-manual-valor" type="number" min="0" max="100" value="80">
+      </div>
+      <button id="btn-nota-ok" class="grande">Continuar</button>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

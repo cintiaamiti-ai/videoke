@@ -1,0 +1,45 @@
+# Vídeokê
+
+Sistema de videokê para a TV, feito para rodar no navegador. As músicas são vídeos de karaokê do YouTube.
+
+## O que tem
+
+- **Músicas**: cadastre vídeos de karaokê do YouTube com título, artista, gênero, década, idioma, energia e um trecho da letra. Dá para exportar e importar o catálogo em JSON.
+- **Participantes**: cadastre pessoas e grupos (com os membros).
+- **Fila de espera**: ponha músicas na fila, diga quem canta, suba, desça ou tire da fila.
+- **Não lembro a música**: perguntas guiadas (estilo, época, artista ou banda, idioma, calma ou agitada, palavras da letra) que mostram as músicas que combinam.
+- **Palco**: toca a próxima da fila em tela grande e mostra quem vem a seguir.
+- **Nota no fim da música**: com o microfone ligado, a nota (40 a 100) mede presença, afinação e firmeza da voz. Sem microfone, os jurados digitam a nota.
+- **Disputa**: escolha pessoas e/ou grupos. Na vez de cada um, ele escolhe as músicas e o sistema acrescenta uma, parecida com as que o competidor anterior escolheu (por gênero, década, artista, idioma e energia), sem repetir. O placar ordena pela média das notas.
+
+Tudo fica salvo no próprio navegador.
+
+## Como abrir
+
+O navegador só libera o microfone em `https` ou `localhost`, e o app usa módulos JavaScript, então ele precisa ser servido por um servidor (abrir o arquivo com dois cliques não funciona).
+
+No computador ligado à TV, dentro da pasta do projeto:
+
+```bash
+python3 -m http.server 8000
+# ou: npx serve .
+```
+
+Depois abra `http://localhost:8000` no navegador e coloque em tela cheia (F11).
+
+## Limitações conhecidas
+
+- A nota não compara com o cantor original, porque o YouTube não fornece a melodia. Ela avalia a voz de quem canta.
+- Alguns vídeos do YouTube não permitem ser tocados fora do site. Nesse caso o app avisa e pula.
+- Use fone ou deixe o microfone longe da caixa de som, para a música não contar como voz.
+
+## Testes
+
+```bash
+node tests/run.mjs
+```
+
+## Próximos passos
+
+- Fila pelo celular (QR code na TV).
+- Reconhecer a música cantarolando um trecho (serviço externo, como ACRCloud).

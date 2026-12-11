@@ -1,0 +1,475 @@
+import * as S from './store.js';
+import { Microfone } from './scoring.js';
+import { buscarPorPistas, opcoes } from './finder.js';
+
+const $ = (sel) => document.querySelector(sel);
+const esc = (t) =>
+  (t ?? '').toString().replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+let estado = S.carregar();
+const mic = new Microfone();
+let player = null;
+let tocando = null; // item da fila que está no palco
+
+function salvarERender() {
+  S.salvar(estado);
+  render();
+}
+
+function nomeMusica(id) {
+  const m = S.musica(estado, id);
+  return m ? `${m.titulo}${m.artista ? ' — ' + m.artista : ''}` : '(música removida)';
+}
+
+function nomeCompetidor(id) {
+  if (!id) return '';
+  const c = S.competidor(estado, id);
+  return c ? c.nome : '(removido)';
+}
+
+// ---------- Abas ----------
+document.querySelectorAll('nav button').forEach((b) =>
+  b.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('ativa', x === b));
+    document.querySelectorAll('.aba').forEach((a) => a.classList.toggle('ativa', a.id === 'aba-' + b.dataset.aba));
+  }),
+);
+
+// ---------- Render ----------
+function render() {
+  renderCatalogo();
+  renderParticipantes();
+  renderFila();
+  renderPalco();
+  renderDisputa();
+  renderPistas();
+}
+
+function opcoesMusicas() {
+  return [...estado.catalogo]
+    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'))
+    .map((m) => `<option value="${m.id}">${esc(nomeMusica(m.id))}</option>`)
+    .join('');
+}
+
+function renderCatalogo() {
+  const q = $('#busca-catalogo').value.trim().toLowerCase();
+  const lista = estado.catalogo.filter((m) =>
+    !q || [m.titulo, m.artista, m.genero, m.decada].join(' ').toLowerCase().includes(q),
+  );
+  $('#tabela-catalogo').innerHTML =
+    `<tr><th>Título</th><th>Artista</th><th>Gênero</th><th>Década</th><th>Idioma</th><th>Energia</th><th></th></tr>` +
+    (lista.length
+      ? lista
+          .map(
+            (m) => `<tr>
+        <td>${esc(m.titulo)}</td><td>${esc(m.artista)}</td><td>${esc(m.genero)}</td>
+        <td>${esc(m.decada)}</td><td>${esc(m.idioma)}</td><td>${esc(m.energia)}</td>
+        <td><button data-fila="${m.id}">Pôr na fila</button> <button data-del-musica="${m.id}">Remover</button></td></tr>`,
+          )
+          .join('')
+      : `<tr><td colspan="7" class="dica">Nenhuma música ainda. Adicione a primeira acima.</td></tr>`);
+}
+
+function renderParticipantes() {
+  $('#lista-participantes').innerHTML =
+    estado.competidores
+      .map(
+        (c) => `<li><span class="info"><b>${esc(c.nome)}</b> <span class="selo">${c.tipo === 'grupo' ? 'Grupo' : 'Pessoa'}</span>
+        ${c.tipo === 'grupo' && c.membros.length ? `<br><small>${esc(c.membros.join(', '))}</small>` : ''}</span>
+        <button data-del-part="${c.id}">Remover</button></li>`,
+      )
+      .join('') || '<li class="dica">Ninguém cadastrado ainda.</li>';
+
+  const sel = $('#fila-cantor');
+  const atual = sel.value;
+  sel.innerHTML =
+    `<option value="">Quem canta? (opcional)</option>` +
+    estado.competidores.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+  sel.value = atual;
+}
+
+function renderFila() {
+  const sel = $('#fila-musica');
+  const atual = sel.value;
+  sel.innerHTML = `<option value="">Escolha a música…</option>` + opcoesMusicas();
+  sel.value = atual;
+
+  $('#contador-fila').textContent = estado.fila.length ? `(${estado.fila.length})` : '';
+  $('#lista-fila').innerHTML =
+    estado.fila
+      .map(
+        (f) => `<li><span class="info">${esc(nomeMusica(f.musicaId))}
+        ${f.competidorId ? `<br><small>🎤 ${esc(nomeCompetidor(f.competidorId))}</small>` : ''}
+        ${f.origem === 'sistema' ? '<span class="selo sistema">escolhida pelo sistema</span>' : ''}</span>
+        <button data-mover="${f.id}" data-delta="-1" title="Subir">▲</button>
+        <button data-mover="${f.id}" data-delta="1" title="Descer">▼</button>
+        <button data-tirar="${f.id}">Tirar</button></li>`,
+      )
+      .join('') || '<li class="dica">A fila está vazia.</li>';
+}
+
+function renderPalco() {
+  if (tocando) {
+    const quem = nomeCompetidor(tocando.competidorId);
+    $('#palco-cantor').innerHTML = `${quem ? `<b>${esc(quem)}</b> canta ` : 'Tocando '}${esc(nomeMusica(tocando.musicaId))}`;
+  } else {
+    $('#palco-cantor').textContent = '';
+  }
+  $('#palco-vazio').hidden = !!tocando;
+  const prox = estado.fila.slice(0, 3);
+  $('#palco-proximos').innerHTML = prox.length
+    ? 'A seguir: ' +
+      prox.map((f) => `${esc(nomeMusica(f.musicaId))}${f.competidorId ? ` (${esc(nomeCompetidor(f.competidorId))})` : ''}`).join(' · ')
+    : '';
+  $('#btn-encerrar').disabled = !tocando;
+  $('#btn-pular').disabled = !tocando;
+  $('#btn-tocar').disabled = !estado.fila.length;
+  $('#btn-mic').textContent = mic.ligado ? '🎙️ Microfone ligado' : '🎙️ Ligar microfone';
+}
+
+function renderDisputa() {
+  const d = estado.disputa;
+  $('#disputa-nova').hidden = !!d;
+  $('#disputa-andamento').hidden = !d;
+  if (!d) {
+    $('#disputa-competidores').innerHTML =
+      estado.competidores
+        .map(
+          (c) => `<label><input type="checkbox" value="${c.id}"> ${esc(c.nome)}
+          <span class="selo">${c.tipo === 'grupo' ? 'Grupo' : 'Pessoa'}</span></label>`,
+        )
+        .join('') || '<p class="dica">Cadastre pessoas ou grupos na aba Participantes.</p>';
+    return;
+  }
+  $('#disputa-titulo').textContent = `${d.nome} · rodada ${d.rodada}`;
+  const vez = S.proximoAEscolher(estado);
+  $('#vez-titulo').textContent = vez ? `Vez de escolher: ${nomeCompetidor(vez)}` : '';
+  $('#form-escolha').dataset.competidor = vez || '';
+  renderOpcoesEscolha();
+
+  $('#tabela-placar').innerHTML =
+    `<tr><th>#</th><th>Quem</th><th>Músicas</th><th>Média</th><th>Total</th></tr>` +
+    S.placar(estado)
+      .map(
+        (l, i) => `<tr><td>${i + 1}º</td><td>${esc(nomeCompetidor(l.competidorId))}</td>
+        <td>${l.musicas}</td><td><b>${l.media.toFixed(1)}</b></td><td>${l.total}</td></tr>`,
+      )
+      .join('');
+}
+
+function renderOpcoesEscolha() {
+  const q = $('#busca-escolha').value.trim().toLowerCase();
+  const marcadas = new Set([...document.querySelectorAll('#opcoes-escolha input:checked')].map((i) => i.value));
+  $('#opcoes-escolha').innerHTML =
+    [...estado.catalogo]
+      .filter((m) => !q || nomeMusica(m.id).toLowerCase().includes(q) || marcadas.has(m.id))
+      .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'))
+      .map(
+        (m) => `<label><input type="checkbox" value="${m.id}" ${marcadas.has(m.id) ? 'checked' : ''}>
+        ${esc(nomeMusica(m.id))}</label>`,
+      )
+      .join('') || '<p class="dica">O catálogo está vazio. Adicione músicas na aba Músicas.</p>';
+}
+
+function preencherSelect(sel, valores, rotulo) {
+  const atual = sel.value;
+  sel.innerHTML = `<option value="">${rotulo}</option>` + valores.map((v) => `<option>${esc(v)}</option>`).join('');
+  sel.value = valores.includes(atual) ? atual : '';
+}
+
+function renderPistas() {
+  if ($('#painel-pistas').hidden) return;
+  const c = estado.catalogo;
+  preencherSelect($('#pista-genero'), opcoes(c, 'genero'), 'Não sei');
+  preencherSelect($('#pista-decada'), opcoes(c, 'decada'), 'Não sei');
+  preencherSelect($('#pista-idioma'), opcoes(c, 'idioma'), 'Não sei');
+  preencherSelect($('#pista-energia'), opcoes(c, 'energia'), 'Não sei');
+  $('#lista-artistas').innerHTML = opcoes(c, 'artista').map((a) => `<option value="${esc(a)}">`).join('');
+  const achadas = buscarPorPistas(c, {
+    genero: $('#pista-genero').value,
+    decada: $('#pista-decada').value,
+    artista: $('#pista-artista').value,
+    idioma: $('#pista-idioma').value,
+    energia: $('#pista-energia').value,
+    palavras: $('#pista-palavras').value,
+  }).slice(0, 12);
+  $('#resultado-pistas').innerHTML =
+    achadas
+      .map(
+        (m) => `<li><span class="info">${esc(nomeMusica(m.id))}
+        <br><small>${esc([m.genero, m.decada, m.idioma, m.energia].filter(Boolean).join(' · '))}
+        ${m._exata ? '' : ' · combina em parte'}</small></span>
+        <button data-fila-pista="${m.id}">Pôr na fila</button></li>`,
+      )
+      .join('') || '<li class="dica">Nada encontrado com essas pistas. Tente tirar alguma.</li>';
+}
+
+// ---------- Catálogo ----------
+$('#form-musica').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const youtubeId = S.extrairYoutubeId($('#mus-link').value);
+  if (!youtubeId) {
+    alert('Não reconheci esse link do YouTube.');
+    return;
+  }
+  estado.catalogo.push({
+    id: S.novoId(),
+    youtubeId,
+    titulo: $('#mus-titulo').value.trim(),
+    artista: $('#mus-artista').value.trim(),
+    genero: $('#mus-genero').value.trim().toLowerCase(),
+    decada: $('#mus-decada').value.trim(),
+    idioma: $('#mus-idioma').value,
+    energia: $('#mus-energia').value,
+    letra: $('#mus-letra').value.trim(),
+  });
+  e.target.reset();
+  $('#mus-energia').value = 'média';
+  salvarERender();
+  $('#mus-link').focus();
+});
+
+$('#busca-catalogo').addEventListener('input', renderCatalogo);
+
+$('#btn-exportar').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(estado.catalogo, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'catalogo-videoke.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$('#arquivo-importar').addEventListener('change', async (e) => {
+  const arq = e.target.files[0];
+  if (!arq) return;
+  try {
+    const lista = JSON.parse(await arq.text());
+    const existentes = new Set(estado.catalogo.map((m) => m.youtubeId));
+    let novos = 0;
+    for (const m of lista) {
+      const youtubeId = S.extrairYoutubeId(m.youtubeId || m.link || '');
+      if (!youtubeId || !m.titulo || existentes.has(youtubeId)) continue;
+      estado.catalogo.push({ ...m, id: S.novoId(), youtubeId });
+      existentes.add(youtubeId);
+      novos++;
+    }
+    salvarERender();
+    alert(`${novos} música(s) importada(s).`);
+  } catch {
+    alert('Arquivo inválido.');
+  }
+  e.target.value = '';
+});
+
+// ---------- Participantes ----------
+$('#part-tipo').addEventListener('change', () => {
+  $('#part-membros').hidden = $('#part-tipo').value !== 'grupo';
+});
+
+$('#form-participante').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const tipo = $('#part-tipo').value;
+  estado.competidores.push({
+    id: S.novoId(),
+    nome: $('#part-nome').value.trim(),
+    tipo,
+    membros:
+      tipo === 'grupo'
+        ? $('#part-membros').value.split(',').map((s) => s.trim()).filter(Boolean)
+        : [],
+  });
+  $('#part-nome').value = '';
+  $('#part-membros').value = '';
+  salvarERender();
+  $('#part-nome').focus();
+});
+
+// ---------- Fila ----------
+$('#form-fila').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!$('#fila-musica').value) return;
+  S.adicionarNaFila(estado, $('#fila-musica').value, $('#fila-cantor').value || null);
+  $('#fila-musica').value = '';
+  salvarERender();
+});
+
+$('#btn-nao-lembro').addEventListener('click', () => {
+  $('#painel-pistas').hidden = !$('#painel-pistas').hidden;
+  renderPistas();
+});
+['#pista-genero', '#pista-decada', '#pista-idioma', '#pista-energia'].forEach((s) =>
+  $(s).addEventListener('change', renderPistas),
+);
+['#pista-artista', '#pista-palavras'].forEach((s) => $(s).addEventListener('input', renderPistas));
+
+// ---------- Cliques em listas ----------
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.fila) {
+    S.adicionarNaFila(estado, d.fila, null);
+  } else if (d.filaPista) {
+    S.adicionarNaFila(estado, d.filaPista, $('#fila-cantor').value || null);
+  } else if (d.delMusica) {
+    if (!confirm('Remover esta música do catálogo?')) return;
+    estado.catalogo = estado.catalogo.filter((m) => m.id !== d.delMusica);
+    estado.fila = estado.fila.filter((f) => f.musicaId !== d.delMusica);
+  } else if (d.delPart) {
+    if (!confirm('Remover este participante?')) return;
+    estado.competidores = estado.competidores.filter((c) => c.id !== d.delPart);
+  } else if (d.mover) {
+    S.moverNaFila(estado, d.mover, Number(d.delta));
+  } else if (d.tirar) {
+    S.removerDaFila(estado, d.tirar);
+  } else {
+    return;
+  }
+  salvarERender();
+});
+
+// ---------- Disputa ----------
+$('#form-disputa').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const ids = [...document.querySelectorAll('#disputa-competidores input:checked')].map((i) => i.value);
+  if (ids.length < 2) {
+    alert('Escolha pelo menos dois participantes.');
+    return;
+  }
+  S.iniciarDisputa(estado, $('#disputa-nome').value.trim(), ids);
+  $('#aviso-sistema').textContent = '';
+  salvarERender();
+});
+
+$('#busca-escolha').addEventListener('input', renderOpcoesEscolha);
+
+$('#form-escolha').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const quem = e.target.dataset.competidor;
+  const ids = [...document.querySelectorAll('#opcoes-escolha input:checked')].map((i) => i.value);
+  if (!quem) return;
+  if (!ids.length) {
+    alert('Marque pelo menos uma música.');
+    return;
+  }
+  const sistema = S.registrarEscolhas(estado, quem, ids);
+  $('#aviso-sistema').textContent = sistema
+    ? `O sistema escolheu para ${nomeCompetidor(quem)}: ${nomeMusica(sistema.id)}`
+    : 'O catálogo acabou: o sistema não tinha mais música nova para escolher.';
+  $('#busca-escolha').value = '';
+  document.querySelectorAll('#opcoes-escolha input:checked').forEach((i) => (i.checked = false));
+  salvarERender();
+});
+
+$('#btn-encerrar-disputa').addEventListener('click', () => {
+  if (!confirm('Encerrar a disputa? O placar final continua no histórico.')) return;
+  const linhas = S.placar(estado);
+  const vencedor = linhas[0] && linhas[0].musicas ? nomeCompetidor(linhas[0].competidorId) : null;
+  S.encerrarDisputa(estado);
+  salvarERender();
+  if (vencedor) alert(`🏆 Vencedor: ${vencedor}!`);
+});
+
+// ---------- Palco / YouTube ----------
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('player', {
+    playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+    events: {
+      onStateChange: (ev) => {
+        if (!tocando) return;
+        if (ev.data === YT.PlayerState.ENDED) encerrarMusica(true);
+        else if (ev.data === YT.PlayerState.PAUSED) mic.pausar();
+        else if (ev.data === YT.PlayerState.PLAYING) mic.continuar();
+      },
+      onError: () => {
+        alert('Este vídeo não pode ser tocado aqui (o dono pode ter bloqueado vídeos incorporados). Pulando.');
+        encerrarMusica(false);
+      },
+    },
+  });
+};
+
+function tocarProxima() {
+  if (tocando) return;
+  const item = S.tirarProximo(estado);
+  if (!item) return;
+  const m = S.musica(estado, item.musicaId);
+  if (!m) {
+    salvarERender();
+    return tocarProxima();
+  }
+  tocando = item;
+  S.salvar(estado);
+  if (player && player.loadVideoById) player.loadVideoById(m.youtubeId);
+  mic.iniciar();
+  render();
+}
+
+function encerrarMusica(darNota) {
+  if (!tocando) return;
+  const item = tocando;
+  tocando = null;
+  if (player && player.stopVideo) player.stopVideo();
+  const resultado = mic.ligado ? mic.parar() : null;
+  if (!darNota) {
+    render();
+    return;
+  }
+  mostrarNota(item, resultado);
+}
+
+function mostrarNota(item, resultado) {
+  const quem = nomeCompetidor(item.competidorId);
+  $('#nota-quem').textContent = `${quem ? quem + ' · ' : ''}${nomeMusica(item.musicaId)}`;
+  const manual = !resultado;
+  $('#nota-manual').hidden = !manual;
+  $('#nota-valor').hidden = manual;
+  if (resultado) {
+    animarNota(resultado.nota);
+    $('#nota-detalhes').innerHTML = resultado.nota
+      ? `Presença ${Math.round(resultado.presenca * 100)}% · Afinação ${Math.round(resultado.afinacao * 100)}% · Firmeza ${Math.round(resultado.estabilidade * 100)}%`
+      : 'Não ouvi ninguém cantando 🤫';
+  } else {
+    $('#nota-detalhes').textContent = '';
+  }
+  $('#tela-nota').hidden = false;
+  $('#btn-nota-ok').focus();
+  $('#btn-nota-ok').onclick = () => {
+    const nota = resultado ? resultado.nota : Math.max(0, Math.min(100, Number($('#nota-manual-valor').value) || 0));
+    S.registrarNota(estado, item, nota);
+    $('#tela-nota').hidden = true;
+    salvarERender();
+  };
+}
+
+function animarNota(final) {
+  const el = $('#nota-valor');
+  let n = 0;
+  const t = setInterval(() => {
+    n = Math.min(final, n + Math.max(1, Math.round(final / 40)));
+    el.textContent = n;
+    if (n >= final) clearInterval(t);
+  }, 40);
+}
+
+$('#btn-tocar').addEventListener('click', tocarProxima);
+$('#btn-encerrar').addEventListener('click', () => encerrarMusica(true));
+$('#btn-pular').addEventListener('click', () => encerrarMusica(false));
+$('#btn-mic').addEventListener('click', async () => {
+  if (mic.ligado) return;
+  try {
+    $('#btn-mic').textContent = '🎙️ Medindo o silêncio…';
+    await mic.ligar();
+  } catch (err) {
+    alert('Não consegui ligar o microfone. Sem ele, a nota é dada pelos jurados.\n\n' + err.message);
+  }
+  render();
+});
+
+setInterval(() => {
+  $('#medidor-nivel').style.width = mic.ligado && tocando ? `${Math.round(mic.nivel() * 100)}%` : '0%';
+}, 100);
+
+render();
