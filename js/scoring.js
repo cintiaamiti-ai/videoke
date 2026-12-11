@@ -97,25 +97,72 @@ export function calcularNota(amostras) {
   return { nota, presenca, afinacao, estabilidade };
 }
 
-// Faz a escuta do microfone no navegador durante a música.
+// Escuta as vozes durante a música. Junta várias fontes num só "ouvido":
+// o microfone do próprio computador e/ou celulares conectados.
+// A voz dos celulares também pode sair na caixa de som da TV.
 export class Microfone {
   constructor() {
     this.amostras = [];
     this.ativo = false;
     this.ruido = 0.01;
+    this.fontes = new Map(); // id -> { no, elemento }
+    this.volumeVoz = 0.8;
   }
 
-  async ligar() {
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
-    });
+  _preparar() {
+    if (this.ctx) return;
     this.ctx = new AudioContext();
-    const fonte = this.ctx.createMediaStreamSource(this.stream);
+    this.mistura = this.ctx.createGain();
     this.analisador = this.ctx.createAnalyser();
     this.analisador.fftSize = 2048;
-    fonte.connect(this.analisador);
+    this.mistura.connect(this.analisador);
+    this.saidaVoz = this.ctx.createGain();
+    this.saidaVoz.gain.value = this.volumeVoz;
+    this.saidaVoz.connect(this.ctx.destination);
     this.buf = new Float32Array(this.analisador.fftSize);
-    // mede o ruído do ambiente por 1 segundo
+  }
+
+  // Microfone ligado direto no computador da TV.
+  async ligar() {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+    });
+    await this.adicionarFonte('local', stream, { tocar: false });
+  }
+
+  // Voz que chega de um celular (ou outra fonte). Se `tocar`, sai na caixa da TV.
+  async adicionarFonte(id, stream, { tocar = true } = {}) {
+    this._preparar();
+    this.removerFonte(id);
+    // O Chrome só entrega o áudio de uma conexão remota ao Web Audio
+    // se o stream estiver ligado a um elemento de áudio (mudo).
+    const elemento = new Audio();
+    elemento.muted = true;
+    elemento.srcObject = stream;
+    elemento.play().catch(() => {});
+    const no = this.ctx.createMediaStreamSource(stream);
+    no.connect(this.mistura);
+    if (tocar) no.connect(this.saidaVoz);
+    this.fontes.set(id, { no, elemento });
+    if (this.ctx.state === 'suspended') await this.ctx.resume().catch(() => {});
+    await this._medirRuido();
+  }
+
+  removerFonte(id) {
+    const f = this.fontes.get(id);
+    if (!f) return;
+    f.no.disconnect();
+    f.elemento.srcObject = null;
+    this.fontes.delete(id);
+  }
+
+  definirVolumeVoz(v) {
+    this.volumeVoz = v;
+    if (this.saidaVoz) this.saidaVoz.gain.value = v;
+  }
+
+  // mede o ruído do ambiente por 1 segundo
+  async _medirRuido() {
     const medidas = [];
     await new Promise((ok) => {
       const t = setInterval(() => {
@@ -131,13 +178,21 @@ export class Microfone {
     this.ruido = Math.max(0.01, medidas[Math.floor(medidas.length / 2)]);
   }
 
+  // nível ao vivo de 0 a 1, para o medidor na tela
+  nivelAgora() {
+    if (!this.ligado) return 0;
+    this.analisador.getFloatTimeDomainData(this.buf);
+    return Math.min(1, volume(this.buf) / (this.ruido * 10));
+  }
+
   iniciar() {
-    if (!this.analisador) return;
+    clearInterval(this.timer);
     this.amostras = [];
     this.ativo = true;
+    if (!this.ctx) return;
     if (this.ctx.state === 'suspended') this.ctx.resume();
     this.timer = setInterval(() => {
-      if (!this.ativo) return;
+      if (!this.ativo || !this.ligado) return;
       this.analisador.getFloatTimeDomainData(this.buf);
       const v = volume(this.buf);
       const cantando = v > this.ruido * 2.5;
@@ -154,19 +209,19 @@ export class Microfone {
     this.ativo = true;
   }
 
-  // nível atual de 0 a 1, para o medidor na tela
-  nivel() {
-    const u = this.amostras[this.amostras.length - 1];
-    return u ? Math.min(1, u.v / (this.ruido * 10)) : 0;
-  }
-
+  // Devolve a nota, ou null se nenhuma fonte de voz estava ligada.
   parar() {
     this.ativo = false;
     clearInterval(this.timer);
+    if (!this.amostras.length) return null;
     return calcularNota(this.amostras);
   }
 
   get ligado() {
-    return !!this.analisador;
+    return this.fontes.size > 0;
+  }
+
+  get quantos() {
+    return this.fontes.size;
   }
 }

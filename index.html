@@ -30,7 +30,9 @@
         <button id="btn-tocar" class="grande">▶ Tocar próxima</button>
         <button id="btn-encerrar">⏹ Encerrar e dar nota</button>
         <button id="btn-pular">⏭ Pular sem nota</button>
-        <button id="btn-mic">🎙️ Ligar microfone</button>
+        <button id="btn-celular" class="grande">📱 Celular como microfone</button>
+        <button id="btn-mic">🎙️ Microfone do computador</button>
+        <span id="vozes" class="dica"></span>
         <div id="medidor"><div id="medidor-nivel"></div></div>
       </div>
       <div id="palco-proximos" class="faixa pequena"></div>
@@ -148,6 +150,28 @@
     </section>
   </main>
 
+  <!-- CELULAR COMO MICROFONE -->
+  <div id="tela-celular" class="sobreposta" hidden>
+    <div class="cartao-nota celular">
+      <h2>📱 Use o celular como microfone</h2>
+      <div class="celular-colunas">
+        <div id="qr"></div>
+        <ol class="passos">
+          <li>Abra a <b>câmera</b> do celular e aponte para o código.</li>
+          <li>Toque no link que aparecer.</li>
+          <li>Toque em <b>Conectar</b> e permita o microfone.</li>
+        </ol>
+      </div>
+      <p class="dica">Sala <b id="codigo-sala">…</b> · <span id="estado-sala">conectando…</span></p>
+      <p class="dica pequeno" id="link-celular"></p>
+      <ul id="lista-celulares" class="lista"></ul>
+      <label class="linha volume">Voz na caixa da TV
+        <input id="volume-voz" type="range" min="0" max="1.5" step="0.05" value="0.8">
+      </label>
+      <button id="btn-fechar-celular" class="grande">Pronto</button>
+    </div>
+  </div>
+
   <!-- NOTA -->
   <div id="tela-nota" hidden>
     <div class="cartao-nota">
@@ -162,6 +186,7 @@
     </div>
   </div>
 
+  <script src="vendor/peerjs.min.js"></script>
   <script src="https://www.youtube.com/iframe_api"></script>
   <script type="module" src="js/app.js"></script>
 </body>

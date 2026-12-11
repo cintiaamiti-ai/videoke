@@ -32,7 +32,7 @@ teste('similaridade: iguais = 1, diferentes = baixo', () => {
 });
 
 teste('escolherParecida pega a mais parecida e não repete', () => {
-  const m = escolherParecida(cat, [cat[0]], ['a']);
+  const m = escolherParecida(cat, [cat[0]], ['a'], () => 0); // b e e empatam; pega a primeira
   assert.equal(m.id, 'b');
   const m2 = escolherParecida(cat, [cat[0]], ['a', 'b']);
   assert.equal(m2.id, 'e');

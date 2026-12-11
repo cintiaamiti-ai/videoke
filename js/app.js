@@ -1,6 +1,8 @@
 import * as S from './store.js';
 import { Microfone } from './scoring.js';
 import { buscarPorPistas, opcoes } from './finder.js';
+import { abrirSala, linkDoCelular } from './conexao.js';
+import qrcode from '../vendor/qrcode.mjs';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (t) =>
@@ -125,7 +127,10 @@ function renderPalco() {
   $('#btn-encerrar').disabled = !tocando;
   $('#btn-pular').disabled = !tocando;
   $('#btn-tocar').disabled = !estado.fila.length;
-  $('#btn-mic').textContent = mic.ligado ? '🎙️ Microfone ligado' : '🎙️ Ligar microfone';
+  $('#btn-mic').textContent = mic.fontes.has('local') ? '🎙️ Microfone do computador ligado' : '🎙️ Microfone do computador';
+  const n = celulares.size;
+  $('#vozes').textContent = n ? `📱 ${n} celular${n > 1 ? 'es' : ''} conectado${n > 1 ? 's' : ''}` : '';
+  $('#lista-celulares').innerHTML = [...celulares.values()].map((nome) => `<li>🎤 ${esc(nome)} conectado</li>`).join('');
 }
 
 function renderDisputa() {
@@ -412,7 +417,7 @@ function encerrarMusica(darNota) {
   const item = tocando;
   tocando = null;
   if (player && player.stopVideo) player.stopVideo();
-  const resultado = mic.ligado ? mic.parar() : null;
+  const resultado = mic.parar();
   if (!darNota) {
     render();
     return;
@@ -458,7 +463,7 @@ $('#btn-tocar').addEventListener('click', tocarProxima);
 $('#btn-encerrar').addEventListener('click', () => encerrarMusica(true));
 $('#btn-pular').addEventListener('click', () => encerrarMusica(false));
 $('#btn-mic').addEventListener('click', async () => {
-  if (mic.ligado) return;
+  if (mic.fontes.has('local')) return;
   try {
     $('#btn-mic').textContent = '🎙️ Medindo o silêncio…';
     await mic.ligar();
@@ -469,7 +474,58 @@ $('#btn-mic').addEventListener('click', async () => {
 });
 
 setInterval(() => {
-  $('#medidor-nivel').style.width = mic.ligado && tocando ? `${Math.round(mic.nivel() * 100)}%` : '0%';
+  $('#medidor-nivel').style.width = mic.ligado ? `${Math.round(mic.nivelAgora() * 100)}%` : '0%';
 }, 100);
 
+// ---------- Celular como microfone ----------
+const celulares = new Map(); // id -> nome
+let sala = null;
+
+function iniciarSala() {
+  if (!window.Peer) {
+    $('#estado-sala').textContent = 'indisponível (sem conexão com a internet?)';
+    return;
+  }
+  sala = abrirSala({
+    aoReceberVoz: async (id, stream, nome) => {
+      celulares.set(id, nome);
+      render();
+      await mic.adicionarFonte(id, stream, { tocar: true });
+      if (tocando) mic.continuar();
+    },
+    aoPerderVoz: (id) => {
+      if (!celulares.has(id)) return;
+      celulares.delete(id);
+      mic.removerFonte(id);
+      render();
+    },
+    aoMudarEstado: (st, codigo) => {
+      $('#codigo-sala').textContent = codigo;
+      $('#estado-sala').textContent =
+        st === 'pronta' ? 'pronta para receber celulares' : st === 'erro' ? 'sem conexão, tentando de novo…' : 'conectando…';
+      desenharQr(codigo);
+    },
+  });
+}
+
+function desenharQr(codigo) {
+  const link = linkDoCelular(codigo);
+  const qr = qrcode(0, 'M');
+  qr.addData(link);
+  qr.make();
+  $('#qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  $('#link-celular').textContent = link;
+}
+
+$('#btn-celular').addEventListener('click', () => {
+  $('#tela-celular').hidden = false;
+  $('#btn-fechar-celular').focus();
+});
+$('#btn-fechar-celular').addEventListener('click', () => {
+  $('#tela-celular').hidden = true;
+  mic.ctx?.resume();
+});
+$('#volume-voz').addEventListener('input', (e) => mic.definirVolumeVoz(Number(e.target.value)));
+
+iniciarSala();
 render();
