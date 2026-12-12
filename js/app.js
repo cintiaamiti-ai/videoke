@@ -241,23 +241,25 @@ async function lerLink() {
     return;
   }
   avisoLink('Lendo os dados do vídeo…');
+  let leuTitulo = false;
   try {
     const d = await dadosDoVideo(youtubeId);
     if (!$('#mus-titulo').value.trim()) $('#mus-titulo').value = d.titulo;
     if (!$('#mus-artista').value.trim()) $('#mus-artista').value = d.artista;
     $('#btn-trocar-campos').hidden = false;
+    leuTitulo = true;
   } catch {
-    avisoLink('Não consegui ler o título do vídeo. Preencha à mão.', 'destaque');
-    return;
+    // Vídeo sem dados públicos: segue para o teste, que é o que importa.
   }
   avisoLink('Testando se o vídeo toca fora do YouTube…');
   const r = await testarIncorporacao(youtubeId);
+  const semTitulo = leuTitulo ? '' : ' Não consegui ler o título: preencha à mão.';
   if (r === 'bloqueado') {
     avisoLink('⚠️ Este vídeo não permite tocar fora do YouTube. Escolha outro karaokê da mesma música.', 'destaque');
   } else if (r === 'ok') {
-    avisoLink('✅ Toca normalmente. Confira o título e o artista e complete o resto.');
+    avisoLink(`✅ Toca normalmente. Confira o título e o artista e complete o resto.${semTitulo}`);
   } else {
-    avisoLink('Não deu para testar agora. Se não tocar no palco, troque por outro vídeo.');
+    avisoLink(`Não deu para testar agora. Se não tocar no palco, troque por outro vídeo.${semTitulo}`);
   }
 }
 
