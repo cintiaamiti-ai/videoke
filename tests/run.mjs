@@ -111,7 +111,7 @@ teste('calcularNota: afinado ganha de desafinado; silêncio dá 0', () => {
 teste('limparTitulo tira as marcas de karaokê', () => {
   assert.equal(limparTitulo('Pais e Filhos - Legião Urbana (Karaokê Version)'), 'Pais e Filhos - Legião Urbana');
   assert.equal(limparTitulo('⭐ Te Esperando - Luan Santana (Karaokê Version) (Cover)'), 'Te Esperando - Luan Santana');
-  assert.equal(limparTitulo('SEJA EX - HENRIQUE & JULIANO | KARAOKÊ SEM VOCAL / PLAYBACK COM LETRA'), 'SEJA EX - HENRIQUE & JULIANO /');
+  assert.equal(limparTitulo('SEJA EX - HENRIQUE & JULIANO | KARAOKÊ SEM VOCAL / PLAYBACK COM LETRA'), 'SEJA EX - HENRIQUE & JULIANO');
 });
 
 teste('separarPartes divide música e artista', () => {
@@ -135,7 +135,7 @@ teste('dadosDoVideo lê título e artista do oEmbed', async () => {
   const falso = async () => ({ ok: true, json: async () => ({ title: 'Será - Legião Urbana / VERSÃO KARAOKÊ', author_name: 'Canal X' }) });
   const d = await dadosDoVideo('abcdefghijk', falso);
   assert.equal(d.titulo, 'Será');
-  assert.ok(d.artista.startsWith('Legião Urbana'));
+  assert.equal(d.artista, 'Legião Urbana');
   assert.equal(d.canal, 'Canal X');
 });
 

@@ -19,7 +19,7 @@ export function limparTitulo(titulo) {
     .replace(/\b(karaok[êe]|playback|instrumental|sem vocal|com letra|lyrics|version|vers[ãa]o)(?![\wÀ-ÿ])/gi, '')
     .replace(/[🎤🎙️⭐🔰🎵🎶📝|#]+/g, ' ')
     .replace(/\s{2,}/g, ' ')
-    .replace(/^[\s\-–—:,.]+|[\s\-–—:,.]+$/g, '')
+    .replace(/^[\s\-–—:,./|]+|[\s\-–—:,./|]+$/g, '')
     .trim();
 }
 
