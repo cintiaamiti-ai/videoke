@@ -40,7 +40,27 @@ export async function dadosDoVideo(youtubeId, buscar = fetch) {
   return { ...separarPartes(j.title), canal: j.author_name, tituloCompleto: j.title };
 }
 
-// Testa se o vídeo toca fora do YouTube. Devolve 'ok', 'bloqueado' ou 'indefinido'.
+// Confere uma lista de músicas, algumas ao mesmo tempo para não demorar.
+// Devolve [{ youtubeId, estado }]. `aoAndar(feitas, total)` acompanha o progresso.
+export async function conferirLista(musicas, { aoAndar, simultaneos = 4, testar = testarIncorporacao } = {}) {
+  const fila = [...musicas];
+  const total = fila.length;
+  const saida = [];
+  let feitas = 0;
+  async function trabalhar() {
+    for (let m = fila.shift(); m; m = fila.shift()) {
+      const estado = await testar(m.youtubeId);
+      saida.push({ youtubeId: m.youtubeId, estado });
+      aoAndar?.(++feitas, total);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(simultaneos, total) }, trabalhar));
+  return saida;
+}
+
+// Testa se o vídeo toca fora do YouTube.
+// Devolve 'ok', 'bloqueado' (o dono não deixa tocar fora do YouTube),
+// 'sumiu' (o vídeo saiu do ar) ou 'indefinido'.
 // Só funciona com a API do YouTube já carregada na página.
 export function testarIncorporacao(youtubeId, espera = 4000) {
   return new Promise((resolve) => {
@@ -69,7 +89,10 @@ export function testarIncorporacao(youtubeId, espera = 4000) {
         videoId: youtubeId,
         playerVars: { mute: 1, playsinline: 1 },
         events: {
-          onError: (e) => terminar([101, 150].includes(e.data) ? 'bloqueado' : 'indefinido'),
+          // 101 e 150: o dono não deixa tocar fora do YouTube.
+          // 100: o vídeo saiu do ar ou virou privado.
+          onError: (e) =>
+            terminar([101, 150].includes(e.data) ? 'bloqueado' : e.data === 100 ? 'sumiu' : 'indefinido'),
           onStateChange: (e) => {
             if (e.data === window.YT.PlayerState.PLAYING || e.data === window.YT.PlayerState.BUFFERING) terminar('ok');
           },

@@ -5,17 +5,25 @@ import { buscarPorPistas } from '../js/finder.js';
 import { detectarTom, centsDaNota, calcularNota } from '../js/scoring.js';
 import * as S from '../js/store.js';
 import { abrirSala } from '../js/conexao.js';
-import { limparTitulo, separarPartes, abrirBusca, dadosDoVideo } from '../js/youtube.js';
+import { limparTitulo, separarPartes, abrirBusca, dadosDoVideo, conferirLista } from '../js/youtube.js';
 
 let ok = 0;
+// Guarda os testes e roda um de cada vez no fim, para esperar os assíncronos.
+const aRodar = [];
 function teste(nome, fn) {
-  try {
-    fn();
-    ok++;
-    console.log('✓', nome);
-  } catch (e) {
-    console.error('✗', nome, '\n ', e.message);
-    process.exitCode = 1;
+  aRodar.push([nome, fn]);
+}
+
+async function rodarTudo() {
+  for (const [nome, fn] of aRodar) {
+    try {
+      await fn();
+      ok++;
+      console.log('✓', nome);
+    } catch (e) {
+      console.error('✗', nome, '\n ', e.message);
+      process.exitCode = 1;
+    }
   }
 }
 
@@ -204,4 +212,27 @@ teste('abrirSala manda o catálogo e põe o pedido do celular na fila', () => {
   delete globalThis.location;
 });
 
-console.log(`\n${ok} testes passaram`);
+teste('conferirLista testa todas as músicas, em paralelo, e conta o progresso', async () => {
+  const musicas = Array.from({ length: 9 }, (_, i) => ({ youtubeId: `v${i}` }));
+  let juntas = 0;
+  let maximo = 0;
+  const andou = [];
+  const testar = async (id) => {
+    juntas++;
+    maximo = Math.max(maximo, juntas);
+    await new Promise((r) => setTimeout(r, 5));
+    juntas--;
+    return id === 'v3' ? 'bloqueado' : id === 'v7' ? 'sumiu' : 'ok';
+  };
+  const r = await conferirLista(musicas, { simultaneos: 3, testar, aoAndar: (f, t) => andou.push([f, t]) });
+  assert.equal(r.length, 9);
+  assert.equal(r.filter((x) => x.estado === 'ok').length, 7);
+  assert.equal(r.find((x) => x.youtubeId === 'v3').estado, 'bloqueado');
+  assert.equal(r.find((x) => x.youtubeId === 'v7').estado, 'sumiu');
+  assert.ok(maximo <= 3, `rodou ${maximo} ao mesmo tempo`);
+  assert.ok(maximo > 1, 'devia rodar mais de uma ao mesmo tempo');
+  assert.deepEqual(andou[andou.length - 1], [9, 9]);
+});
+
+await rodarTudo();
+console.log(`\n${ok} de ${aRodar.length} testes passaram`);

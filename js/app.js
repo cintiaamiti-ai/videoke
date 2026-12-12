@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { Microfone } from './scoring.js';
 import { buscarPorPistas, opcoes } from './finder.js';
 import { abrirSala, linkDoCelular } from './conexao.js';
-import { abrirBusca, dadosDoVideo, testarIncorporacao } from './youtube.js';
+import { abrirBusca, conferirLista, dadosDoVideo, testarIncorporacao } from './youtube.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 const $ = (sel) => document.querySelector(sel);
@@ -56,7 +56,20 @@ function opcoesMusicas() {
     .join('');
 }
 
+// Músicas com problema achado na última conferência.
+const ESTADOS_RUINS = { bloqueado: 'não toca fora do YouTube', sumiu: 'saiu do ar' };
+
+function musicasComProblema() {
+  return estado.catalogo.filter((m) => ESTADOS_RUINS[m.estadoVideo]);
+}
+
+function seloDeEstado(m) {
+  const problema = ESTADOS_RUINS[m.estadoVideo];
+  return problema ? `<span class="selo" title="Conferida em ${esc(m.conferidaEm || '')}">⚠️ ${problema}</span> ` : '';
+}
+
 function renderCatalogo() {
+  $('#btn-tirar-quebradas').hidden = !musicasComProblema().length;
   const q = $('#busca-catalogo').value.trim().toLowerCase();
   const lista = estado.catalogo.filter((m) =>
     !q || [m.titulo, m.artista, m.genero, m.decada].join(' ').toLowerCase().includes(q),
@@ -69,7 +82,7 @@ function renderCatalogo() {
             (m) => `<tr>
         <td>${esc(m.titulo)}</td><td>${esc(m.artista)}</td><td>${esc(m.genero)}</td>
         <td>${esc(m.decada)}</td><td>${esc(m.idioma)}</td><td>${esc(m.energia)}</td>
-        <td><button data-fila="${m.id}">Pôr na fila</button> <button data-del-musica="${m.id}">Remover</button></td></tr>`,
+        <td>${seloDeEstado(m)}<button data-fila="${m.id}">Pôr na fila</button> <button data-del-musica="${m.id}">Remover</button></td></tr>`,
           )
           .join('')
       : `<tr><td colspan="7" class="dica">Nenhuma música ainda. Adicione a primeira acima.</td></tr>`);
@@ -336,6 +349,50 @@ $('#arquivo-importar').addEventListener('change', async (e) => {
     alert('Arquivo inválido.');
   }
   e.target.value = '';
+});
+
+// Confere o catálogo inteiro: vídeo que saiu do ar ou que o dono bloqueou.
+$('#btn-conferir').addEventListener('click', async () => {
+  const botao = $('#btn-conferir');
+  const aviso = $('#resultado-conferencia');
+  if (!estado.catalogo.length) {
+    alert('O catálogo está vazio.');
+    return;
+  }
+  botao.disabled = true;
+  aviso.hidden = false;
+  aviso.textContent = 'Conferindo…';
+  const resultados = await conferirLista(estado.catalogo, {
+    aoAndar: (feitas, total) => (aviso.textContent = `Conferindo ${feitas} de ${total}…`),
+  });
+  const hoje = new Date().toISOString().slice(0, 10);
+  const porId = new Map(resultados.map((r) => [r.youtubeId, r.estado]));
+  for (const m of estado.catalogo) {
+    const r = porId.get(m.youtubeId);
+    if (!r || r === 'indefinido') continue; // sem resposta clara, não mexe no que já estava
+    m.estadoVideo = r;
+    m.conferidaEm = hoje;
+  }
+  salvarERender();
+  const ruins = musicasComProblema();
+  const naoDeu = resultados.filter((r) => r.estado === 'indefinido').length;
+  aviso.textContent = ruins.length
+    ? `${ruins.length} de ${estado.catalogo.length} música(s) com problema, marcadas na lista.` +
+      (naoDeu ? ` ${naoDeu} não deram resposta e ficaram como estavam.` : '')
+    : `Tudo certo: as ${estado.catalogo.length} músicas tocam normalmente.` +
+      (naoDeu ? ` (${naoDeu} não deram resposta.)` : '');
+  botao.disabled = false;
+});
+
+$('#btn-tirar-quebradas').addEventListener('click', () => {
+  const ruins = musicasComProblema();
+  if (!ruins.length) return;
+  if (!confirm(`Tirar ${ruins.length} música(s) com problema do catálogo?`)) return;
+  const fora = new Set(ruins.map((m) => m.id));
+  estado.catalogo = estado.catalogo.filter((m) => !fora.has(m.id));
+  estado.fila = estado.fila.filter((f) => !fora.has(f.musicaId));
+  salvarERender();
+  $('#resultado-conferencia').textContent = `${ruins.length} música(s) tirada(s) do catálogo.`;
 });
 
 // Catálogo que vem junto com o app, para a TV não começar vazia.

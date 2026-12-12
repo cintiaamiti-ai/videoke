@@ -5,6 +5,7 @@ Sistema de videokê para a TV, feito para rodar no navegador. As músicas são v
 ## O que tem
 
 - **Músicas**: cadastre vídeos de karaokê do YouTube com título, artista, gênero, década, idioma, energia e um trecho da letra. Dá para exportar e importar o catálogo em JSON.
+- **Conferir o catálogo**: um botão testa todas as músicas do catálogo (quatro ao mesmo tempo) e marca as que saíram do ar ou que o dono bloqueou para tocar fora do YouTube. Vídeos somem com o tempo; isso evita a música falhar bem na hora de cantar. As marcadas podem ser tiradas de uma vez.
 - **Catálogo que vem junto**: o arquivo `catalogo-videoke.json` na raiz do projeto traz 130 músicas já conferidas (todas tocam fora do YouTube). Na aba Músicas, o botão "Carregar as músicas que vêm com o app" põe todas no catálogo daquele aparelho, sem precisar do arquivo em mãos.
 - **Procurar no YouTube**: digite o nome da música ou do artista e o app abre a busca de karaokê numa aba nova. Ao colar o link do vídeo escolhido, título e artista são preenchidos sozinhos (com um botão para trocar os dois de lugar) e o app testa na hora se aquele vídeo pode tocar fora do YouTube, avisando antes de você cadastrar. Não precisa de chave nem de cadastro em nada.
 - **Participantes**: cadastre pessoas e grupos (com os membros).
