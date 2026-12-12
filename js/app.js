@@ -17,6 +17,7 @@ let tocando = null; // item da fila que está no palco
 function salvarERender() {
   S.salvar(estado);
   render();
+  avisarCelularesDaFila();
 }
 
 function nomeMusica(id) {
@@ -565,6 +566,17 @@ setInterval(() => {
 const celulares = new Map(); // id -> nome
 let sala = null;
 
+// Manda para os celulares a fila como ela está agora.
+function avisarCelularesDaFila() {
+  sala?.avisarFila({
+    tamanho: estado.fila.length,
+    proximas: estado.fila.slice(0, 5).map((f) => ({
+      titulo: nomeMusica(f.musicaId),
+      cantor: f.competidorId ? nomeCompetidor(f.competidorId) : '',
+    })),
+  });
+}
+
 function iniciarSala() {
   if (!window.Peer) {
     $('#estado-sala').textContent = 'indisponível (sem conexão com a internet?)';
@@ -582,6 +594,28 @@ function iniciarSala() {
       celulares.delete(id);
       mic.removerFonte(id);
       render();
+    },
+    catalogoParaCelular: () =>
+      estado.catalogo.map((m) => ({ id: m.id, titulo: m.titulo, artista: m.artista, genero: m.genero })),
+    aoPedirMusica: ({ nome, musicaId }) => {
+      const m = S.musica(estado, musicaId);
+      if (!m) return { erro: 'Essa música não está mais no catálogo da TV.' };
+      const quem = (nome || '').trim();
+      let competidorId = null;
+      if (quem) {
+        const achado = estado.competidores.find(
+          (c) => c.nome.toLowerCase() === quem.toLowerCase() && c.tipo === 'pessoa',
+        );
+        if (achado) competidorId = achado.id;
+        else {
+          const novo = { id: S.novoId(), nome: quem, tipo: 'pessoa', membros: [] };
+          estado.competidores.push(novo);
+          competidorId = novo.id;
+        }
+      }
+      S.adicionarNaFila(estado, musicaId, competidorId, 'escolha');
+      salvarERender();
+      return { ok: true, titulo: m.titulo, posicao: estado.fila.length };
     },
     aoMudarEstado: (st, codigo) => {
       $('#codigo-sala').textContent = codigo;

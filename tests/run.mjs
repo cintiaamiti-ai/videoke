@@ -4,6 +4,7 @@ import { similaridade, escolherParecida } from '../js/similarity.js';
 import { buscarPorPistas } from '../js/finder.js';
 import { detectarTom, centsDaNota, calcularNota } from '../js/scoring.js';
 import * as S from '../js/store.js';
+import { abrirSala } from '../js/conexao.js';
 import { limparTitulo, separarPartes, abrirBusca, dadosDoVideo } from '../js/youtube.js';
 
 let ok = 0;
@@ -137,6 +138,70 @@ teste('dadosDoVideo lê título e artista do oEmbed', async () => {
   assert.equal(d.titulo, 'Será');
   assert.equal(d.artista, 'Legião Urbana');
   assert.equal(d.canal, 'Canal X');
+});
+
+teste('abrirSala manda o catálogo e põe o pedido do celular na fila', () => {
+  class PeerFalso {
+    constructor() {
+      this.h = {};
+      PeerFalso.ultimo = this;
+    }
+    on(ev, fn) {
+      (this.h[ev] ||= []).push(fn);
+    }
+    emitir(ev, ...a) {
+      (this.h[ev] || []).forEach((f) => f(...a));
+    }
+    destroy() {
+      this.destruido = true;
+    }
+  }
+  const guardados = {};
+  globalThis.window = { Peer: PeerFalso };
+  globalThis.location = { search: '' };
+  globalThis.localStorage = { getItem: (k) => guardados[k] ?? null, setItem: (k, v) => (guardados[k] = v) };
+
+  const pedidos = [];
+  const sala = abrirSala({
+    catalogoParaCelular: () => [{ id: 'm1', titulo: 'Será', artista: 'Legião Urbana' }],
+    aoPedirMusica: (p) => {
+      pedidos.push(p);
+      return { ok: true, titulo: 'Será', posicao: 3 };
+    },
+  });
+
+  const conn = {
+    h: {},
+    enviadas: [],
+    on(ev, fn) {
+      (this.h[ev] ||= []).push(fn);
+    },
+    emitir(ev, ...a) {
+      (this.h[ev] || []).forEach((f) => f(...a));
+    },
+    send(m) {
+      this.enviadas.push(m);
+    },
+  };
+  PeerFalso.ultimo.emitir('connection', conn);
+  conn.emitir('open');
+  assert.equal(conn.enviadas[0].tipo, 'catalogo');
+  assert.equal(conn.enviadas[0].musicas[0].titulo, 'Será');
+
+  conn.emitir('data', { tipo: 'pedido', nome: 'Ana', musicaId: 'm1' });
+  assert.deepEqual(pedidos, [{ tipo: 'pedido', nome: 'Ana', musicaId: 'm1' }]);
+  assert.deepEqual(conn.enviadas[1], { tipo: 'resposta', ok: true, titulo: 'Será', posicao: 3 });
+
+  conn.emitir('data', { tipo: 'outra coisa' });
+  assert.equal(conn.enviadas.length, 2, 'mensagem desconhecida não deve responder');
+
+  sala.avisarFila({ tamanho: 2, proximas: [] });
+  assert.equal(conn.enviadas[2].tipo, 'fila');
+  assert.equal(conn.enviadas[2].tamanho, 2);
+
+  delete globalThis.window;
+  delete globalThis.localStorage;
+  delete globalThis.location;
 });
 
 console.log(`\n${ok} testes passaram`);

@@ -28,6 +28,19 @@
     #nivel { height: 100%; width: 0; background: linear-gradient(90deg, #6be38a, #ff4f8b); }
     #estado { color: #a9a0c8; min-height: 3rem; }
     .dica { color: #a9a0c8; font-size: .9rem; max-width: 22rem; }
+    #pedir { width: 100%; max-width: 24rem; text-align: left; }
+    #pedir h2 { font-size: 1.1rem; margin: 0 0 .6rem; }
+    #resultados { list-style: none; margin: .6rem 0 0; padding: 0; max-height: 15rem; overflow-y: auto; }
+    #resultados li { margin-bottom: .4rem; }
+    #resultados button {
+      width: 100%; height: auto; border-radius: .7rem; padding: .6rem .8rem; font-size: .95rem;
+      background: #1e1733; text-align: left; font-weight: 600; box-shadow: none;
+    }
+    #resultados small { display: block; font-weight: 400; color: #a9a0c8; }
+    #aviso-pedido { min-height: 1.4rem; font-size: .95rem; }
+    #aviso-pedido.ok { color: #6be38a; }
+    #aviso-pedido.ruim { color: #ff9ab8; }
+    #fila-agora { color: #a9a0c8; font-size: .9rem; }
   </style>
 </head>
 <body>
@@ -37,6 +50,14 @@
   <div id="medidor"><div id="nivel"></div></div>
   <div id="estado">Toque em <b>Conectar</b> e permita o uso do microfone.</div>
   <button id="btn-mudo" class="secundario" hidden>Silenciar</button>
+  <section id="pedir" hidden>
+    <h2>🎵 Pedir uma música</h2>
+    <input id="busca" placeholder="Buscar por música ou artista">
+    <p id="aviso-pedido"></p>
+    <ul id="resultados"></ul>
+    <p id="fila-agora"></p>
+  </section>
+
   <p class="dica">Deixe esta tela aberta enquanto canta. Fique um pouco longe da caixa de som da TV para não dar microfonia.</p>
 
   <script src="vendor/peerjs.min.js"></script>
@@ -50,8 +71,96 @@
     $('#nome').value = localStorage.getItem('videoke:nome') || '';
 
     let stream, peer, chamada, travaTela, mudo = false, ligado = false;
+    let conexaoDados = null, catalogo = [], tentouMic = false;
 
     if (!sala) estado('Falta o código da sala. Leia de novo o QR code que aparece na TV.');
+
+    // Um único peer serve para o pedido de música e para a voz.
+    function garantirPeer() {
+      if (peer && !peer.destroyed && peer.open) return Promise.resolve(peer);
+      if (peer && !peer.destroyed) return new Promise((ok) => peer.on('open', () => ok(peer)));
+      peer = new Peer(undefined, opcoesPeer(params));
+      peer.on('error', (err) => {
+        if (err.type === 'peer-unavailable') {
+          avisoPedido('Não achei a TV. Confira se o videokê está aberto nela.', 'ruim');
+          if (tentouMic) estado('Não achei a TV. Confira se o videokê está aberto na TV e leia o QR code de novo.');
+        } else if (tentouMic) {
+          estado('Não consegui conectar (' + err.type + '). Confira a internet e tente de novo.');
+        }
+        if (tentouMic) $('#btn').textContent = 'Tentar de novo';
+      });
+      return new Promise((ok) => peer.on('open', () => ok(peer)));
+    }
+
+    const avisoPedido = (t, classe = '') => {
+      $('#aviso-pedido').textContent = t;
+      $('#aviso-pedido').className = classe;
+    };
+
+    function mostrarResultados() {
+      const termo = $('#busca').value.trim().toLowerCase();
+      const achadas = (termo
+        ? catalogo.filter((m) => `${m.titulo} ${m.artista} ${m.genero}`.toLowerCase().includes(termo))
+        : catalogo
+      ).slice(0, 40);
+      $('#resultados').innerHTML = achadas.length
+        ? achadas
+            .map(
+              (m) =>
+                `<li><button type="button" data-id="${m.id}">${escapar(m.titulo)}<small>${escapar(m.artista || '')}</small></button></li>`,
+            )
+            .join('')
+        : '<li class="dica">Nenhuma música com esse nome.</li>';
+    }
+
+    const escapar = (t) =>
+      (t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+    async function abrirCanalDeDados() {
+      if (!sala) return;
+      const p = await garantirPeer();
+      conexaoDados = p.connect(idDaSala(sala), { reliable: true });
+      conexaoDados.on('data', (msg) => {
+        if (!msg) return;
+        if (msg.tipo === 'catalogo') {
+          catalogo = msg.musicas || [];
+          $('#pedir').hidden = false;
+          mostrarResultados();
+        } else if (msg.tipo === 'resposta') {
+          if (msg.erro) avisoPedido(msg.erro, 'ruim');
+          else avisoPedido(`✅ "${msg.titulo}" entrou na fila, na posição ${msg.posicao}.`, 'ok');
+        } else if (msg.tipo === 'fila') {
+          const proximas = (msg.proximas || [])
+            .map((f, i) => `${i + 1}. ${f.titulo}${f.cantor ? ' — ' + f.cantor : ''}`)
+            .join('\n');
+          $('#fila-agora').textContent = msg.tamanho
+            ? `Na fila (${msg.tamanho}):\n${proximas}`
+            : 'A fila está vazia.';
+          $('#fila-agora').style.whiteSpace = 'pre-line';
+        }
+      });
+      conexaoDados.on('close', () => {
+        conexaoDados = null;
+        avisoPedido('A conexão com a TV caiu. Recarregue a página.', 'ruim');
+      });
+    }
+
+    $('#busca').addEventListener('input', mostrarResultados);
+
+    $('#resultados').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-id]');
+      if (!b) return;
+      if (!conexaoDados || !conexaoDados.open) {
+        avisoPedido('Sem conexão com a TV agora.', 'ruim');
+        return;
+      }
+      const nome = $('#nome').value.trim();
+      localStorage.setItem('videoke:nome', nome);
+      conexaoDados.send({ tipo: 'pedido', nome, musicaId: b.dataset.id });
+      avisoPedido('Mandando o pedido para a TV…');
+    });
+
+    abrirCanalDeDados();
 
     async function manterTelaAcesa() {
       try { travaTela = await navigator.wakeLock?.request('screen'); } catch {}
@@ -75,14 +184,14 @@
       })();
     }
 
-    function ligar() {
+    async function ligar() {
       const nome = $('#nome').value.trim();
       localStorage.setItem('videoke:nome', nome);
       estado('Conectando à TV…');
-      peer?.destroy();
-      peer = new Peer(undefined, opcoesPeer(params));
-      peer.on('open', () => {
-        chamada = peer.call(idDaSala(sala), stream, { metadata: { nome: nome || 'Celular' } });
+      tentouMic = true;
+      const p = await garantirPeer();
+      {
+        chamada = p.call(idDaSala(sala), stream, { metadata: { nome: nome || 'Celular' } });
         chamada.on('stream', () => {}); // a TV não manda áudio de volta
         const pc = chamada.peerConnection;
         pc.addEventListener('connectionstatechange', () => {
@@ -102,12 +211,7 @@
             estado('A conexão caiu. Toque em <b>Reconectar</b>.');
           }
         });
-      });
-      peer.on('error', (err) => {
-        $('#btn').textContent = 'Tentar de novo';
-        if (err.type === 'peer-unavailable') estado('Não achei a TV. Confira se o videokê está aberto na TV e leia o QR code de novo.');
-        else estado('Não consegui conectar (' + err.type + '). Confira a internet e tente de novo.');
-      });
+      }
     }
 
     $('#btn').addEventListener('click', async () => {

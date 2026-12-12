@@ -37,10 +37,37 @@ export function opcoesPeer(params = new URLSearchParams(location.search)) {
 
 // Abre a sala na TV. Chama `aoReceberVoz(id, stream, nome)` quando um celular
 // conecta e `aoPerderVoz(id)` quando ele sai.
-export function abrirSala({ aoReceberVoz, aoPerderVoz, aoMudarEstado }) {
+// `catalogoParaCelular()` devolve a lista de músicas que o celular pode pedir e
+// `aoPedirMusica({ nome, musicaId })` põe o pedido na fila e devolve o resultado.
+export function abrirSala({ aoReceberVoz, aoPerderVoz, aoMudarEstado, catalogoParaCelular, aoPedirMusica }) {
   let codigo = localStorage.getItem(CHAVE_SALA) || gerarCodigo();
   let peer;
   let tentativas = 0;
+  const dados = new Set(); // conexões de dados abertas com os celulares
+
+  function cuidarDosDados(conn) {
+    dados.add(conn);
+    conn.on('open', () => {
+      try {
+        conn.send({ tipo: 'catalogo', musicas: catalogoParaCelular?.() || [] });
+      } catch {
+        /* conexão caiu antes de mandar */
+      }
+    });
+    conn.on('data', (msg) => {
+      if (!msg || msg.tipo !== 'pedido') return;
+      let r;
+      try {
+        r = aoPedirMusica?.(msg) || { erro: 'A TV não aceitou o pedido.' };
+      } catch {
+        r = { erro: 'A TV não conseguiu pôr na fila.' };
+      }
+      conn.send({ tipo: 'resposta', ...r });
+    });
+    const sair = () => dados.delete(conn);
+    conn.on('close', sair);
+    conn.on('error', sair);
+  }
 
   function conectar() {
     aoMudarEstado?.('conectando', codigo);
@@ -50,6 +77,7 @@ export function abrirSala({ aoReceberVoz, aoPerderVoz, aoMudarEstado }) {
       localStorage.setItem(CHAVE_SALA, codigo);
       aoMudarEstado?.('pronta', codigo);
     });
+    peer.on('connection', cuidarDosDados);
     peer.on('call', (chamada) => {
       chamada.answer();
       const nome = chamada.metadata?.nome || 'Celular';
@@ -82,6 +110,16 @@ export function abrirSala({ aoReceberVoz, aoPerderVoz, aoMudarEstado }) {
   return {
     get codigo() {
       return codigo;
+    },
+    // Avisa todos os celulares de como está a fila agora.
+    avisarFila(resumo) {
+      for (const conn of dados) {
+        try {
+          conn.send({ tipo: 'fila', ...resumo });
+        } catch {
+          dados.delete(conn);
+        }
+      }
     },
   };
 }

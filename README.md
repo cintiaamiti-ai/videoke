@@ -11,6 +11,7 @@ Sistema de videokê para a TV, feito para rodar no navegador. As músicas são v
 - **Fila de espera**: ponha músicas na fila, diga quem canta, suba, desça ou tire da fila.
 - **Não lembro a música**: perguntas guiadas (estilo, época, artista ou banda, idioma, calma ou agitada, palavras da letra) que mostram as músicas que combinam.
 - **Palco**: toca a próxima da fila em tela grande e mostra quem vem a seguir.
+- **Fila pelo celular**: na mesma página do microfone, cada pessoa busca a música no catálogo da TV e entra na fila sozinha, sem precisar ir até o computador. O nome digitado vira o cantor na fila (e é cadastrado como participante, se ainda não existir), e o celular mostra a posição na fila e as próximas músicas.
 - **Celular como microfone**: a TV mostra um QR code. A pessoa aponta a câmera do celular, abre a página e toca em Conectar. A voz vai para a TV, sai na caixa de som (com volume ajustável) e entra na nota. Vários celulares podem cantar juntos, bom para grupos. O celular serve só de microfone; vídeo, letra e nota ficam na TV.
 - **Nota no fim da música**: com o microfone ligado, a nota (40 a 100) mede presença, afinação e firmeza da voz. Sem microfone, os jurados digitam a nota.
 - **Disputa**: escolha pessoas e/ou grupos. Na vez de cada um, ele escolhe as músicas e o sistema acrescenta uma, parecida com as que o competidor anterior escolheu (por gênero, década, artista, idioma e energia), sem repetir. O placar ordena pela média das notas.
@@ -50,7 +51,6 @@ node tests/run.mjs
 
 ## Próximos passos
 
-- Fila pelo celular (escolher a música pelo celular).
 - Reconhecer a música cantarolando um trecho (serviço externo, como ACRCloud).
 
 ## Bibliotecas incluídas
