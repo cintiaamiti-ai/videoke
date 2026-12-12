@@ -5,7 +5,7 @@ import { buscarPorPistas } from '../js/finder.js';
 import { detectarTom, centsDaNota, calcularNota } from '../js/scoring.js';
 import * as S from '../js/store.js';
 import { abrirSala } from '../js/conexao.js';
-import { limparTitulo, separarPartes, abrirBusca, dadosDoVideo, conferirLista } from '../js/youtube.js';
+import { limparTitulo, separarPartes, abrirBusca, dadosDoVideo, conferirLista, sumiuDoYoutube } from '../js/youtube.js';
 
 let ok = 0;
 // Guarda os testes e roda um de cada vez no fim, para esperar os assíncronos.
@@ -224,7 +224,12 @@ teste('conferirLista testa todas as músicas, em paralelo, e conta o progresso',
     juntas--;
     return id === 'v3' ? 'bloqueado' : id === 'v7' ? 'sumiu' : 'ok';
   };
-  const r = await conferirLista(musicas, { simultaneos: 3, testar, aoAndar: (f, t) => andou.push([f, t]) });
+  const r = await conferirLista(musicas, {
+    simultaneos: 3,
+    testar,
+    sumiu: async () => false,
+    aoAndar: (f, t) => andou.push([f, t]),
+  });
   assert.equal(r.length, 9);
   assert.equal(r.filter((x) => x.estado === 'ok').length, 7);
   assert.equal(r.find((x) => x.youtubeId === 'v3').estado, 'bloqueado');
@@ -232,6 +237,26 @@ teste('conferirLista testa todas as músicas, em paralelo, e conta o progresso',
   assert.ok(maximo <= 3, `rodou ${maximo} ao mesmo tempo`);
   assert.ok(maximo > 1, 'devia rodar mais de uma ao mesmo tempo');
   assert.deepEqual(andou[andou.length - 1], [9, 9]);
+});
+
+teste('conferirLista separa vídeo que saiu do ar de vídeo bloqueado', async () => {
+  const r = await conferirLista([{ youtubeId: 'a' }, { youtubeId: 'b' }], {
+    testar: async () => 'bloqueado',
+    sumiu: async (id) => id === 'a',
+  });
+  assert.equal(r.find((x) => x.youtubeId === 'a').estado, 'sumiu');
+  assert.equal(r.find((x) => x.youtubeId === 'b').estado, 'bloqueado');
+});
+
+teste('sumiuDoYoutube: 404 sumiu, 401 existe mas bloqueia, erro de rede não acusa', async () => {
+  assert.equal(await sumiuDoYoutube('x', async () => ({ status: 404 })), true);
+  assert.equal(await sumiuDoYoutube('x', async () => ({ status: 401 })), false);
+  assert.equal(
+    await sumiuDoYoutube('x', async () => {
+      throw new Error('sem rede');
+    }),
+    false,
+  );
 });
 
 await rodarTudo();

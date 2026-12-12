@@ -42,14 +42,32 @@ export async function dadosDoVideo(youtubeId, buscar = fetch) {
 
 // Confere uma lista de músicas, algumas ao mesmo tempo para não demorar.
 // Devolve [{ youtubeId, estado }]. `aoAndar(feitas, total)` acompanha o progresso.
-export async function conferirLista(musicas, { aoAndar, simultaneos = 4, testar = testarIncorporacao } = {}) {
+// O player às vezes devolve "bloqueado" para vídeo que na verdade saiu do ar.
+// O oEmbed separa os dois: 404 é vídeo que não existe mais; 401 é vídeo que
+// existe mas não deixa tocar fora do YouTube.
+export async function sumiuDoYoutube(youtubeId, buscar = fetch) {
+  try {
+    const r = await buscar(
+      `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${youtubeId}&format=json`,
+    );
+    return r.status === 404;
+  } catch {
+    return false;
+  }
+}
+
+export async function conferirLista(
+  musicas,
+  { aoAndar, simultaneos = 4, testar = testarIncorporacao, sumiu = sumiuDoYoutube } = {},
+) {
   const fila = [...musicas];
   const total = fila.length;
   const saida = [];
   let feitas = 0;
   async function trabalhar() {
     for (let m = fila.shift(); m; m = fila.shift()) {
-      const estado = await testar(m.youtubeId);
+      let estado = await testar(m.youtubeId);
+      if (estado === 'bloqueado' && (await sumiu(m.youtubeId))) estado = 'sumiu';
       saida.push({ youtubeId: m.youtubeId, estado });
       aoAndar?.(++feitas, total);
     }
