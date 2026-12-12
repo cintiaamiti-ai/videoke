@@ -248,8 +248,10 @@ teste('conferirLista separa vídeo que saiu do ar de vídeo bloqueado', async ()
   assert.equal(r.find((x) => x.youtubeId === 'b').estado, 'bloqueado');
 });
 
-teste('sumiuDoYoutube: 404 sumiu, 401 existe mas bloqueia, erro de rede não acusa', async () => {
+teste('sumiuDoYoutube: 404 e 400 somem, 401 existe mas bloqueia, erro de rede não acusa', async () => {
   assert.equal(await sumiuDoYoutube('x', async () => ({ status: 404 })), true);
+  assert.equal(await sumiuDoYoutube('x', async () => ({ status: 400 })), true);
+  assert.equal(await sumiuDoYoutube('x', async () => ({ status: 200 })), false);
   assert.equal(await sumiuDoYoutube('x', async () => ({ status: 401 })), false);
   assert.equal(
     await sumiuDoYoutube('x', async () => {
