@@ -310,26 +310,46 @@ $('#btn-exportar').addEventListener('click', () => {
   URL.revokeObjectURL(a.href);
 });
 
+// Põe no catálogo as músicas de uma lista, sem repetir as que já estão.
+// Devolve quantas entraram.
+function importarLista(lista) {
+  const existentes = new Set(estado.catalogo.map((m) => m.youtubeId));
+  let novos = 0;
+  for (const m of lista) {
+    const youtubeId = S.extrairYoutubeId(m.youtubeId || m.link || '');
+    if (!youtubeId || !m.titulo || existentes.has(youtubeId)) continue;
+    estado.catalogo.push({ ...m, id: S.novoId(), youtubeId });
+    existentes.add(youtubeId);
+    novos++;
+  }
+  salvarERender();
+  return novos;
+}
+
 $('#arquivo-importar').addEventListener('change', async (e) => {
   const arq = e.target.files[0];
   if (!arq) return;
   try {
-    const lista = JSON.parse(await arq.text());
-    const existentes = new Set(estado.catalogo.map((m) => m.youtubeId));
-    let novos = 0;
-    for (const m of lista) {
-      const youtubeId = S.extrairYoutubeId(m.youtubeId || m.link || '');
-      if (!youtubeId || !m.titulo || existentes.has(youtubeId)) continue;
-      estado.catalogo.push({ ...m, id: S.novoId(), youtubeId });
-      existentes.add(youtubeId);
-      novos++;
-    }
-    salvarERender();
-    alert(`${novos} música(s) importada(s).`);
+    alert(`${importarLista(JSON.parse(await arq.text()))} música(s) importada(s).`);
   } catch {
     alert('Arquivo inválido.');
   }
   e.target.value = '';
+});
+
+// Catálogo que vem junto com o app, para a TV não começar vazia.
+$('#btn-catalogo-pronto').addEventListener('click', async () => {
+  const botao = $('#btn-catalogo-pronto');
+  botao.disabled = true;
+  try {
+    const r = await fetch('catalogo-videoke.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('sem catálogo');
+    const novos = importarLista(await r.json());
+    alert(novos ? `${novos} música(s) carregada(s).` : 'Essas músicas já estavam no catálogo.');
+  } catch {
+    alert('Não consegui carregar o catálogo que vem com o app.');
+  }
+  botao.disabled = false;
 });
 
 // ---------- Participantes ----------
