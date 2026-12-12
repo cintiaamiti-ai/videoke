@@ -5,6 +5,7 @@ Sistema de videokê para a TV, feito para rodar no navegador. As músicas são v
 ## O que tem
 
 - **Músicas**: cadastre vídeos de karaokê do YouTube com título, artista, gênero, década, idioma, energia e um trecho da letra. Dá para exportar e importar o catálogo em JSON.
+- **Procurar no YouTube**: digite o nome da música ou do artista e o app abre a busca de karaokê numa aba nova. Ao colar o link do vídeo escolhido, título e artista são preenchidos sozinhos (com um botão para trocar os dois de lugar) e o app testa na hora se aquele vídeo pode tocar fora do YouTube, avisando antes de você cadastrar. Não precisa de chave nem de cadastro em nada.
 - **Participantes**: cadastre pessoas e grupos (com os membros).
 - **Fila de espera**: ponha músicas na fila, diga quem canta, suba, desça ou tire da fila.
 - **Não lembro a música**: perguntas guiadas (estilo, época, artista ou banda, idioma, calma ou agitada, palavras da letra) que mostram as músicas que combinam.

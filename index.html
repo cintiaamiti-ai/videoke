@@ -115,7 +115,12 @@
     <!-- CATÁLOGO -->
     <section id="aba-catalogo" class="aba">
       <h2>Músicas</h2>
-      <p class="dica">Cole o link de um vídeo de karaokê do YouTube e preencha os dados. Gênero, década, idioma e energia são usados para o sistema achar músicas parecidas.</p>
+      <p class="dica">Procure a música, copie o link do vídeo e cole aqui. Gênero, década, idioma e energia são usados para o sistema achar músicas parecidas.</p>
+      <form id="form-busca-yt" class="linha">
+        <input id="busca-yt" placeholder="Nome da música ou do artista (ex.: Legião Urbana)">
+        <button type="submit">🔎 Procurar karaokê no YouTube</button>
+      </form>
+      <p id="dica-busca" class="dica">Abre a busca numa aba nova. Lá, copie o endereço do vídeo escolhido e cole no campo abaixo.</p>
       <form id="form-musica" class="grade">
         <input id="mus-link" placeholder="Link do YouTube" required>
         <input id="mus-titulo" placeholder="Título" required>
@@ -136,10 +141,12 @@
         <input id="mus-letra" placeholder="Um trecho da letra (ajuda a achar depois)">
         <button type="submit">Adicionar música</button>
       </form>
+      <p id="estado-link" class="dica" hidden></p>
+      <button type="button" id="btn-trocar-campos" class="botao" hidden>⇄ Trocar título e artista</button>
       <datalist id="generos">
         <option value="sertanejo"><option value="pagode"><option value="samba"><option value="MPB">
         <option value="rock"><option value="pop"><option value="forró"><option value="axé">
-        <option value="funk"><option value="brega"><option value="romântica"><option value="gospel">
+        <option value="rap"><option value="punk"><option value="funk"><option value="brega"><option value="romântica"><option value="gospel">
       </datalist>
       <div class="linha">
         <input id="busca-catalogo" placeholder="Buscar…">

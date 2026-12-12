@@ -4,6 +4,7 @@ import { similaridade, escolherParecida } from '../js/similarity.js';
 import { buscarPorPistas } from '../js/finder.js';
 import { detectarTom, centsDaNota, calcularNota } from '../js/scoring.js';
 import * as S from '../js/store.js';
+import { limparTitulo, separarPartes, abrirBusca, dadosDoVideo } from '../js/youtube.js';
 
 let ok = 0;
 function teste(nome, fn) {
@@ -105,6 +106,37 @@ teste('calcularNota: afinado ganha de desafinado; silêncio dá 0', () => {
   assert.ok(a > d, `${a} <= ${d}`);
   assert.equal(a, 100);
   assert.equal(calcularNota([{ cantando: false, hz: null }]).nota, 0);
+});
+
+teste('limparTitulo tira as marcas de karaokê', () => {
+  assert.equal(limparTitulo('Pais e Filhos - Legião Urbana (Karaokê Version)'), 'Pais e Filhos - Legião Urbana');
+  assert.equal(limparTitulo('⭐ Te Esperando - Luan Santana (Karaokê Version) (Cover)'), 'Te Esperando - Luan Santana');
+  assert.equal(limparTitulo('SEJA EX - HENRIQUE & JULIANO | KARAOKÊ SEM VOCAL / PLAYBACK COM LETRA'), 'SEJA EX - HENRIQUE & JULIANO /');
+});
+
+teste('separarPartes divide música e artista', () => {
+  assert.deepEqual(separarPartes('Evidências - Chitãozinho e Xororó (Karaokê Version)'), {
+    titulo: 'Evidências',
+    artista: 'Chitãozinho e Xororó',
+  });
+  assert.deepEqual(separarPartes('Sozinho'), { titulo: 'Sozinho', artista: '' });
+});
+
+teste('abrirBusca monta a busca de karaokê e ignora termo vazio', () => {
+  let aberto = null;
+  const u = abrirBusca('Legião Urbana', (x) => (aberto = x));
+  assert.ok(u.includes('search_query='));
+  assert.ok(decodeURIComponent(u).replace(/\+/g, ' ').includes('karaokê Legião Urbana'));
+  assert.equal(aberto, u);
+  assert.equal(abrirBusca('   ', () => assert.fail('não devia abrir')), null);
+});
+
+teste('dadosDoVideo lê título e artista do oEmbed', async () => {
+  const falso = async () => ({ ok: true, json: async () => ({ title: 'Será - Legião Urbana / VERSÃO KARAOKÊ', author_name: 'Canal X' }) });
+  const d = await dadosDoVideo('abcdefghijk', falso);
+  assert.equal(d.titulo, 'Será');
+  assert.ok(d.artista.startsWith('Legião Urbana'));
+  assert.equal(d.canal, 'Canal X');
 });
 
 console.log(`\n${ok} testes passaram`);

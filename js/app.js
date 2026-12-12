@@ -2,6 +2,7 @@ import * as S from './store.js';
 import { Microfone } from './scoring.js';
 import { buscarPorPistas, opcoes } from './finder.js';
 import { abrirSala, linkDoCelular } from './conexao.js';
+import { abrirBusca, dadosDoVideo, testarIncorporacao } from './youtube.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 const $ = (sel) => document.querySelector(sel);
@@ -211,6 +212,64 @@ function renderPistas() {
 }
 
 // ---------- Catálogo ----------
+// ---------- Busca no YouTube e preenchimento automático ----------
+
+$('#form-busca-yt').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const termo = $('#busca-yt').value.trim();
+  if (!termo) return;
+  abrirBusca(termo);
+  avisoLink('Busca aberta numa aba nova. Copie o endereço do vídeo e cole no campo "Link do YouTube".');
+});
+
+function avisoLink(texto, tipo = '') {
+  const el = $('#estado-link');
+  el.hidden = !texto;
+  el.textContent = texto || '';
+  el.className = tipo ? `dica ${tipo}` : 'dica';
+}
+
+let ultimoLinkLido = '';
+
+async function lerLink() {
+  const bruto = $('#mus-link').value.trim();
+  if (!bruto || bruto === ultimoLinkLido) return;
+  ultimoLinkLido = bruto;
+  const youtubeId = S.extrairYoutubeId(bruto);
+  if (!youtubeId) {
+    avisoLink('Não reconheci esse link do YouTube.', 'destaque');
+    return;
+  }
+  avisoLink('Lendo os dados do vídeo…');
+  try {
+    const d = await dadosDoVideo(youtubeId);
+    if (!$('#mus-titulo').value.trim()) $('#mus-titulo').value = d.titulo;
+    if (!$('#mus-artista').value.trim()) $('#mus-artista').value = d.artista;
+    $('#btn-trocar-campos').hidden = false;
+  } catch {
+    avisoLink('Não consegui ler o título do vídeo. Preencha à mão.', 'destaque');
+    return;
+  }
+  avisoLink('Testando se o vídeo toca fora do YouTube…');
+  const r = await testarIncorporacao(youtubeId);
+  if (r === 'bloqueado') {
+    avisoLink('⚠️ Este vídeo não permite tocar fora do YouTube. Escolha outro karaokê da mesma música.', 'destaque');
+  } else if (r === 'ok') {
+    avisoLink('✅ Toca normalmente. Confira o título e o artista e complete o resto.');
+  } else {
+    avisoLink('Não deu para testar agora. Se não tocar no palco, troque por outro vídeo.');
+  }
+}
+
+$('#btn-trocar-campos').addEventListener('click', () => {
+  const t = $('#mus-titulo').value;
+  $('#mus-titulo').value = $('#mus-artista').value;
+  $('#mus-artista').value = t;
+});
+
+$('#mus-link').addEventListener('change', lerLink);
+$('#mus-link').addEventListener('paste', () => setTimeout(lerLink, 50));
+
 $('#form-musica').addEventListener('submit', (e) => {
   e.preventDefault();
   const youtubeId = S.extrairYoutubeId($('#mus-link').value);
@@ -231,6 +290,9 @@ $('#form-musica').addEventListener('submit', (e) => {
   });
   e.target.reset();
   $('#mus-energia').value = 'média';
+  ultimoLinkLido = '';
+  avisoLink('');
+  $('#btn-trocar-campos').hidden = true;
   salvarERender();
   $('#mus-link').focus();
 });
